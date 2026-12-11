@@ -1,0 +1,37 @@
+{
+  "name": "file-tools",
+  "version": "1.0.0",
+  "description": "Berkas adalah kumpulan alat sederhana untuk mengolah gambar dan PDF langsung di browser. File tetap berada di perangkat pengguna dan tidak diunggah ke server aplikasi.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/royhandf/file-tools.git"
+  },
+  "keywords": [],
+  "bugs": {
+    "url": "https://github.com/royhandf/file-tools/issues"
+  },
+  "homepage": "https://github.com/royhandf/file-tools#readme",
+  "dependencies": {
+    "@jsquash/jpeg": "^1.6.0",
+    "@jsquash/oxipng": "^2.3.0",
+    "@jsquash/webp": "^1.5.0",
+    "@wasmedia/wghostscript": "^0.2.0",
+    "pdf-lib": "^1.17.1",
+    "upng-js": "^2.1.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2"
+  }
+}

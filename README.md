@@ -1,43 +1,38 @@
 # Berkas
 
-Berkas adalah kumpulan alat sederhana untuk mengolah gambar dan PDF langsung di browser. File tetap berada di perangkat pengguna dan tidak diunggah ke server aplikasi.
+Kumpulan alat gambar dan PDF **100% lokal di browser** memakai WebAssembly (WASM) + Web Worker. File tidak pernah diunggah ke server mana pun — aman untuk dokumen pribadi dan siap deploy statis di Vercel.
 
 ## Fitur
 
-### Gambar
-- **Compress** - kompres gambar dengan kualitas manual atau target ukuran 100 KB, 200 KB, dan 500 KB. Jika target sulit dicapai, dimensi gambar diturunkan bertahap.
-- **Resize** - ubah dimensi berdasarkan piksel atau persentase, dengan opsi mempertahankan rasio aspek.
-- **Convert to** - konversi gambar ke JPG, PNG, atau WEBP.
+### Gambar (Anti-Blur WASM)
+- **Compress Anti-Blur** — pilih otomatis atau manual: **PNG Tajam** (UPNG + OxiPNG untuk teks/screenshot), **PNG Lossless** (OxiPNG), **WebP Tajam** (Sharp YUV), **WebP Lossless**, atau **MozJPEG** (dengan opsi 4:4:4 agar teks berwarna tidak meluber). Dilengkapi pratinjau perbandingan *Before/After* + zoom 2×.
+- **Resize** — ubah dimensi piksel atau persentase dengan pilihan output PNG Lossless / WebP / MozJPEG.
+- **Convert** — konversi antar JPG, PNG, dan WEBP dengan opsi lossless.
 
-### PDF
-- **Gabungkan** - satukan beberapa PDF sesuai urutan file yang dipilih.
-- **Pisahkan** - ekspor rentang halaman sebagai file PDF terpisah. Contoh rentang: `1-3, 5`.
-- **Kompres** - simpan ulang dan optimalkan struktur PDF. Pengurangan ukuran bergantung pada isi PDF dan tidak selalu terjadi.
-- **Hapus halaman** - buang satu atau beberapa halaman berdasarkan nomor/rentang.
-- **Watermark** - tambahkan watermark teks dengan pengaturan posisi, warna, transparansi, dan rotasi.
+### PDF (Ghostscript WASM + pdf-lib lokal)
+- **Kompres PDF** — mesin **Ghostscript WASM** langsung di browser (preset *Seimbang*, *Tajam / Print*, *Ekstrem*, dan *Struktur saja*). Teks & garis tetap vektor 100% original (tidak diraster/blur), hanya gambar internal dan font yang dioptimalkan.
+- **Gabungkan** — satukan beberapa PDF dengan pengurutan naik/turun.
+- **Pisahkan** — ekspor rentang halaman (`1-3, 5`) menjadi PDF terpisah.
+- **Hapus halaman** — buang halaman tertentu dan simpan sisanya.
+- **Watermark** — tambahkan watermark teks vektor.
+- **PDF → Gambar** — ekspor halaman PDF ke PNG/JPG (150–300 DPI) via Ghostscript WASM.
 
 ## Menjalankan lokal
 
-Tidak memerlukan instalasi dependency untuk halaman gambar. PDF menggunakan PDF-lib dari CDN, sehingga fitur PDF memerlukan koneksi internet saat halaman dimuat.
-
-Jalankan server statis dari folder project, misalnya:
-
 ```bash
-python -m http.server 8000
+npm install
+npm run dev
 ```
 
-Buka `http://localhost:8000`.
+Build produksi (siap deploy statis ke Vercel):
 
-## Catatan
-
-- Mendukung browser modern yang menyediakan Canvas API dan `toBlob`.
-- GIF diproses sebagai frame pertama saat diubah.
-- Mengonversi gambar transparan ke JPG akan mengisi latar transparan dengan warna putih.
-- Kompres PDF saat ini mengoptimalkan struktur penyimpanan menggunakan PDF-lib, bukan mengompres ulang gambar yang tertanam.
-- Semua pekerjaan gambar dilakukan lokal. Pemrosesan PDF juga dilakukan lokal setelah library PDF-lib dimuat dari CDN.
+```bash
+npm run build
+npm run preview
+```
 
 ## Teknologi
 
-- HTML, CSS, dan JavaScript tanpa framework
-- Canvas API untuk pengolahan gambar
-- [PDF-lib](https://pdf-lib.js.org/) untuk manipulasi PDF
+- Svelte 5 + Vite + TypeScript
+- `@wasmedia/wghostscript` (Ghostscript WASM) & `pdf-lib` (dibundle lokal tanpa CDN)
+- `@jsquash/jpeg` (MozJPEG), `@jsquash/webp`, `@jsquash/oxipng`, `upng-js`
