@@ -130,4 +130,36 @@ h4 {margin:0}
   .btn-ghost {font-size:14px;padding:7px}
   .chip {overflow-wrap:normal}
 }
+.brand b {color:#c8341b;font-weight:900}
+@media(max-width:390px){
+  .brand {font-size:24px;gap:4px}
+  .brand img {width:30px}
+  .mast nav {gap:6px;font-size:15px}
+}
+@keyframes enter-panel {
+  from {opacity:0;transform:translateY(10px)}
+  to {opacity:1;transform:translateY(0)}
+}
+@keyframes leave-panel {to {opacity:0;transform:translateY(-5px)}}
+@keyframes land {
+  from {opacity:0;transform:translateY(10px) scale(.98)}
+  to {opacity:1;transform:none}
+}
+@keyframes sweep {from {scale:0 1} to {scale:1 1}}
+@media(prefers-reduced-motion:no-preference){
+  .work {view-transition-name:workspace;transition:background-color .2s ease}
+  ::view-transition-old(workspace) {animation:leave-panel 130ms ease-in both}
+  ::view-transition-new(workspace) {animation:enter-panel 240ms cubic-bezier(.2,.8,.2,1) both}
+  ::view-transition-group(root),::view-transition-old(root),::view-transition-new(root) {animation-duration:150ms}
+  .mast nav button[aria-pressed=true]:after {animation:sweep .2s ease-out}
+  .mast nav button,.tools button,.chip,.btn-ghost,.preset-card {transition:color .16s,background-color .16s,border-color .16s,box-shadow .16s}
+  .welcome,.editing .workspace,.editing>h1,.side fieldset,.render-grid {animation:enter-panel .23s cubic-bezier(.2,.8,.2,1)}
+  :root:active-view-transition :is(.welcome,.editing .workspace,.editing>h1,.side fieldset) {animation-delay:-1s}
+  .result-box,.file-item,.compare-box {animation:land .25s cubic-bezier(.2,.85,.25,1)}
+  .welcome img,.brand img {transition:transform .24s cubic-bezier(.2,.9,.3,1.3)}
+  .drag .welcome img {transform:translateY(-8px) rotate(1deg)}
+  .brand:hover img {transform:rotate(-8deg)}
+  .btn,.download {transition:background-color .16s,transform .14s,box-shadow .14s}
+  .btn:hover:not(:active,:disabled),.download:hover:not(:active) {transform:translateY(-2px);box-shadow:0 6px #102d82}
+}
 @media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}

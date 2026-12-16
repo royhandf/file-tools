@@ -1,4 +1,8 @@
 {
+  "rewrites": [
+    { "source": "/pdf", "destination": "/index.html" },
+    { "source": "/gambar", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/assets/(.*\\.wasm)",

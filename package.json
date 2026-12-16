@@ -1,7 +1,7 @@
 {
   "name": "file-tools",
   "version": "1.0.0",
-  "description": "Lipat adalah kumpulan alat sederhana untuk mengolah gambar dan PDF langsung di browser. File tetap berada di perangkat pengguna dan tidak diunggah ke server aplikasi.",
+  "description": "FilePop adalah kumpulan alat sederhana untuk mengolah gambar dan PDF langsung di browser. File tetap berada di perangkat pengguna dan tidak diunggah ke server aplikasi.",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,4 +1,4 @@
-# Lipat
+# FilePop
 
 Alat gambar dan PDF di browser. File diproses oleh Web Worker di perangkat pengguna, bukan di server. Font Golos Text dan M PLUS Rounded 1c disajikan lokal, dengan lisensi di `public/fonts`.
 

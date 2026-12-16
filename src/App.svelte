@@ -1,22 +1,30 @@
 <script lang="ts">
+  import { navigate } from './lib/motion';
   import type { Section } from './lib/types';
   import ImageWorkspace from './components/ImageWorkspace.svelte';
   import PdfWorkspace from './components/PdfWorkspace.svelte';
 
-  const initialHash = typeof window !== 'undefined' ? window.location.hash.replace('#', '') : '';
-  let section = $state<Section>(initialHash === 'pdf' ? 'pdf' : 'image');
-
-  function switchSection(next: Section) {
-    section = next;
-    if (typeof window !== 'undefined') {
-      window.history.replaceState(null, '', next === 'pdf' ? '#pdf' : '#gambar');
+  function readSection(): Section {
+    if (location.hash === '#pdf' || location.hash === '#gambar') {
+      history.replaceState(history.state, '', '/' + location.hash.slice(1) + location.search);
     }
+    return location.pathname.replace(/\/$/, '') === '/pdf' ? 'pdf' : 'image';
+  }
+
+  let section = $state<Section>(readSection());
+
+  function switchSection(next: Section, push = true) {
+    if (push && next === readSection()) return;
+    if (push) history.pushState(null, '', (next === 'pdf' ? '/pdf' : '/gambar') + location.search);
+    navigate(() => { section = readSection(); });
   }
 </script>
 
+<svelte:window onpopstate={() => switchSection(readSection(), false)} />
+
 <header>
   <div class="mast">
-    <button class="brand" onclick={() => switchSection('image')}><img src="/lipat.svg" alt="" width="40" height="40" />Lipat</button>
+    <button class="brand" onclick={() => switchSection('image')}><img src="/filepop.svg" alt="" width="40" height="40" /><span>File<b>Pop</b></span></button>
     <nav aria-label="Jenis file">
       <button aria-pressed={section === 'image'} onclick={() => switchSection('image')}>Gambar</button>
       <button aria-pressed={section === 'pdf'} onclick={() => switchSection('pdf')}>PDF</button>

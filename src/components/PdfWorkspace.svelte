@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate';
+  import { prefersReducedMotion } from 'svelte/motion';
   import Picker from './Picker.svelte';
   import Tools from './Tools.svelte';
   import { onDestroy } from 'svelte';
@@ -365,7 +367,7 @@
 
         <ul class="file-items">
           {#each selected as item, idx (item.id)}
-            <li class="file-item">
+            <li class="file-item" animate:flip={{ duration: prefersReducedMotion.current ? 0 : 210 }}>
               <span class="file-idx num">{idx + 1}.</span>
               <div class="file-info">
                 <div class="file-name">{item.file.name}</div>
