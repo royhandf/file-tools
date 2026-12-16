@@ -4,13 +4,12 @@ export function fmtBytes(n: number): string {
   return `${(n / 1048576).toFixed(2)} MB`;
 }
 
-export function fmtSavings(before: number, after: number): { text: string; pct: string; saved: boolean } {
-  const delta = before - after;
-  const pct = before > 0 ? Math.abs((delta / before) * 100).toFixed(1) : '0.0';
-  if (delta >= 0) {
-    return { text: `-${fmtBytes(delta)}`, pct: `-${pct}%`, saved: true };
-  }
-  return { text: `+${fmtBytes(-delta)}`, pct: `+${pct}%`, saved: false };
+export function fmtSavings(before: number, after: number) {
+  const pct = before ? ((after - before) / before) * 100 : 0;
+  return {
+    pct: Math.abs(pct) < 0.05 ? '0%' : `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`,
+    saved: after < before,
+  };
 }
 
 export function stripExt(name: string): string {

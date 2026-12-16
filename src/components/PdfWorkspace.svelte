@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Picker from './Picker.svelte';
+  import Tools from './Tools.svelte';
   import { onDestroy } from 'svelte';
   import {
     compressPdfInWorker,
@@ -20,7 +22,6 @@
     name: string;
     url: string;
     size: number;
-    mimeType: string;
   }
 
   const toolOrder: PdfTool[] = ['compress', 'merge', 'split', 'remove', 'watermark', 'render'];
@@ -28,19 +29,19 @@
   const toolMeta: Record<PdfTool, { label: string; title: string; desc: string; cta: string }> = {
     compress: {
       label: 'Kompres',
-      title: 'Kompres PDF tanpa bikin teks blur',
-      desc: 'Teks dan garis tetap asli (bisa diseleksi dan tetap tajam saat diperbesar). Hanya gambar di dalam PDF dan font yang dioptimalkan.',
+      title: 'Kompres PDF',
+      desc: 'Perkecil ukuran PDF agar lebih mudah dikirim.',
       cta: 'Kompres PDF',
     },
     merge: {
       label: 'Gabungkan',
-      title: 'Gabungkan beberapa PDF',
+      title: 'Gabungkan PDF',
       desc: 'Satukan beberapa dokumen PDF sekaligus dan atur urutannya sebelum digabung.',
       cta: 'Gabungkan PDF',
     },
     split: {
       label: 'Pisahkan',
-      title: 'Pisahkan halaman PDF',
+      title: 'Pisahkan PDF',
       desc: 'Ambil rentang halaman tertentu dan simpan sebagai file PDF terpisah.',
       cta: 'Pisahkan PDF',
     },
@@ -52,13 +53,13 @@
     },
     watermark: {
       label: 'Watermark',
-      title: 'Tambahkan watermark teks',
+      title: 'Watermark PDF',
       desc: 'Beri cap teks pada setiap halaman PDF dengan warna, posisi, dan transparansi pilihan Anda.',
       cta: 'Terapkan watermark',
     },
     render: {
-      label: 'PDF ke Gambar',
-      title: 'Ubah halaman PDF ke gambar',
+      label: 'PDF ke gambar',
+      title: 'PDF ke gambar',
       desc: 'Ekspor halaman PDF menjadi gambar PNG atau JPG yang tajam hingga 300 DPI.',
       cta: 'Ekspor ke gambar',
     },
@@ -74,22 +75,22 @@
       id: 'balanced',
       title: 'Seimbang',
       badge: 'Rekomendasi',
-      desc: 'Foto 150 DPI, hasil scan teks 300 DPI. Teks asli tetap tajam dan ukuran turun jauh.',
+      desc: 'Untuk berbagi dokumen sehari-hari.',
     },
     {
       id: 'sharp',
-      title: 'Tajam (Siap cetak)',
-      desc: 'Foto 250 DPI, hasil scan teks 300 DPI. Kualitas nyaris identik dengan dokumen asli.',
+      title: 'Tajam',
+      desc: 'Untuk cetak dan detail gambar kecil.',
     },
     {
       id: 'extreme',
-      title: 'Ekstrem (Ukuran terkecil)',
-      desc: 'Foto 100 DPI, hasil scan 200 DPI. Teks asli tetap tajam dan bisa disalin.',
+      title: 'Ekstrem',
+      desc: 'Ukuran lebih kecil, scan bisa kurang tajam.',
     },
     {
       id: 'structure',
       title: 'Optimasi struktur saja',
-      desc: 'Cepat dan tanpa mengubah gambar sama sekali, hanya merapikan struktur file PDF.',
+      desc: 'Tanpa kompresi ulang gambar.',
     },
   ];
 
@@ -108,7 +109,7 @@
   // Tool-specific settings
   let compressPreset = $state<PdfCompressPreset>('balanced');
   let pdfPassword = $state('');
-  let splitRanges = $state('1-3, 5');
+  let splitRanges = $state('');
   let removeRanges = $state('');
   let wmText = $state('RAHASIA');
   let wmPosition = $state<'center' | 'top' | 'bottom'>('center');
@@ -130,6 +131,8 @@
   );
 
   function clearOutputs() {
+    jobSeq++;
+    busy = false;
     for (const item of outputs) URL.revokeObjectURL(item.url);
     outputs = [];
     engineUsed = '';
@@ -140,8 +143,8 @@
   });
 
   function switchTool(next: PdfTool) {
+    if (activeTool === next) return;
     activeTool = next;
-    jobSeq++;
     clearOutputs();
     statusError = false;
     if (next !== 'merge' && selected.length > 1) {
@@ -171,6 +174,7 @@
           ? '1 PDF dipilih. Tambahkan minimal 1 PDF lagi.'
           : `${selected.length} PDF dipilih. Siap digabung.`;
     } else {
+      pdfPassword = '';
       selected = [{ id: ++fileSeq, file: pdfs[0] }];
       statusText = 'PDF dipilih. Siap diproses.';
     }
@@ -186,6 +190,7 @@
   }
 
   function removeFile(id: number) {
+    pdfPassword = '';
     selected = selected.filter((item) => item.id !== id);
     clearOutputs();
     statusText = selected.length ? `${selected.length} PDF dipilih.` : 'Pilih file PDF untuk mulai.';
@@ -210,10 +215,10 @@
       return;
     }
 
+    clearOutputs();
     const myJob = ++jobSeq;
     busy = true;
     statusError = false;
-    clearOutputs();
     statusText = 'Menyiapkan dokumen...';
 
     try {
@@ -284,7 +289,6 @@
           name: item.name,
           url: URL.createObjectURL(blob),
           size: blob.size,
-          mimeType: item.mimeType,
         };
       });
       engineUsed = res.engineUsed;
@@ -304,25 +308,10 @@
   }
 </script>
 
-<div class="intro">
-  <h1>{toolMeta[activeTool].title}</h1>
-  <p>{toolMeta[activeTool].desc}</p>
-</div>
-
-<div class="subtabs" role="tablist" aria-label="Mode PDF">
-  {#each toolOrder as id}
-    <button
-      type="button"
-      class="subtab"
-      class:active={activeTool === id}
-      onclick={() => switchTool(id)}
-    >
-      {toolMeta[id].label}
-    </button>
-  {/each}
-</div>
-
-<div class="workspace">
+<Tools items={toolOrder.map(id => ({id, label:toolMeta[id].label}))} current={activeTool} select={switchTool} title={toolMeta[activeTool].title} />
+<div class="work" class:editing={Boolean(selected.length)}>
+  {#if selected.length}<h1>{toolMeta[activeTool].title}</h1>{/if}
+  <div class="workspace">
   <section
     class="drop"
     class:clickable={selected.length === 0}
@@ -346,26 +335,8 @@
     />
 
     {#if selected.length === 0}
-      <button type="button" class="drop-trigger" onclick={() => fileInputEl?.click()}>
-        <div class="upload-inner">
-          <div class="upload-icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <path d="M14 2v6h6M12 18v-6m-3 3 3-3 3 3" />
-            </svg>
-          </div>
-          <h2>{activeTool === 'merge' ? 'Pilih beberapa file PDF' : 'Tarik file PDF ke sini, atau klik untuk memilih'}</h2>
-          <p>
-            {activeTool === 'merge'
-              ? 'Tambahkan file sekaligus atau satu per satu. Urutan bisa diatur sebelum digabung.'
-              : 'Dokumen diproses langsung di browser Anda, aman untuk KTP, kontrak, slip gaji, atau laporan.'}
-          </p>
-          <span class="btn">Pilih PDF</span>
-          <div class="upload-note">
-            Mesin kompresi (sekitar 16 MB) hanya dimuat sekali saat pertama dipakai lalu disimpan di cache browser.
-          </div>
-        </div>
-      </button>
+      <Picker image={false} title={toolMeta[activeTool].title} desc={toolMeta[activeTool].desc}
+        pick={() => fileInputEl?.click()} error={statusError} message={statusText} />
     {:else}
       <div class="pdf-queue">
         <div class="queue-bar">
@@ -457,8 +428,11 @@
     {/if}
   </section>
 
+  {#if selected.length}
   <aside class="side">
-    <h3>Pengaturan {toolMeta[activeTool].label.toLowerCase()}</h3>
+    {#if !outputs.length}
+    <fieldset disabled={busy}>
+    <h3>{activeTool === 'compress' ? 'Tingkat kompresi' : 'Pengaturan'}</h3>
 
     {#if activeTool === 'compress'}
       <div class="preset-list">
@@ -466,7 +440,7 @@
           <button
             type="button"
             class="preset-card"
-            class:active={compressPreset === p.id}
+            class:active={compressPreset === p.id} aria-pressed={compressPreset === p.id}
             onclick={() => (compressPreset = p.id)}
           >
             <div class="preset-head">
@@ -482,13 +456,13 @@
 
       {#if compressPreset !== 'structure'}
         <div class="field">
-          <label for="pdf-pass">Password PDF (opsional)</label>
+          <label for="pdf-pass">Kata sandi PDF (opsional)</label>
           <input id="pdf-pass" type="password" bind:value={pdfPassword} placeholder="Kosongkan jika file tidak dikunci" />
         </div>
       {/if}
     {:else if activeTool === 'merge'}
       <div class="help">
-        Gunakan tombol panah atas atau bawah di daftar sebelah kiri untuk mengatur urutan penggabungan.
+        Gunakan tombol panah untuk mengatur urutan PDF.
       </div>
     {:else if activeTool === 'split'}
       <div class="field">
@@ -561,18 +535,20 @@
         </div>
       </div>
       <div class="field">
-        <label for="rd-pass">Password PDF (opsional)</label>
+        <label for="rd-pass">Kata sandi PDF (opsional)</label>
         <input id="rd-pass" type="password" bind:value={pdfPassword} placeholder="Kosongkan jika file tidak dikunci" />
       </div>
     {/if}
 
-    <div style="margin-top:18px;">
-      <button type="button" class="btn btn-full" disabled={busy || selected.length === 0} onclick={runTool}>
+    </fieldset>
+    <div>
+      <button type="button" class="btn btn-full" disabled={busy || (activeTool === 'merge' && selected.length < 2)} onclick={runTool}>
         {busy ? 'Memproses...' : toolMeta[activeTool].cta}
       </button>
     </div>
 
-    <div class="status" class:error={statusError}>
+    {/if}
+    <div class="status" aria-live="polite" class:error={statusError}>
       {#if busy}
         <span class="spinner" aria-hidden="true"></span>
       {/if}
@@ -599,7 +575,7 @@
               <b>{fmtBytes(outputs[0].size)}</b>
             </div>
             <div class="stat">
-              <small>Hemat</small>
+              <small>Selisih</small>
               <b class:saved={singleSavings.saved}>{singleSavings.pct}</b>
             </div>
           </div>
@@ -616,8 +592,11 @@
           {/each}
         </div>
       </div>
+      <button class="back" onclick={() => { clearOutputs(); statusText = ''; }}>Ubah pengaturan</button>
     {/if}
   </aside>
+  {/if}
+  </div>
 </div>
 
 <style>
@@ -651,6 +630,7 @@
     margin: 0;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
   }
   .file-item {
@@ -690,8 +670,8 @@
     gap: 6px;
   }
   .icon-btn {
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--ink);
@@ -710,7 +690,8 @@
   }
   .render-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(160px,100%), 1fr));
+    overflow-wrap: anywhere;
     gap: 12px;
     margin-top: 8px;
   }
@@ -734,5 +715,10 @@
     background: #ffffff;
     border: 1px solid var(--border);
     border-radius: 4px;
+  }
+  @media(max-width:550px){
+    .file-item {flex-wrap:wrap;gap:6px}
+    .file-info {flex-basis:70%}
+    .file-controls {margin-left:auto}
   }
 </style>

@@ -10,7 +10,7 @@
   let { beforeUrl, afterUrl, fileName, dimensions, onReplace }: Props = $props();
   let split = $state(50);
   let zoom = $state<1 | 2>(1);
-  let compareMode = $state<'split' | 'after' | 'before'>('split');
+  let compareMode = $state<'split' | 'after'>('split');
 </script>
 
 <div class="preview-shell">
@@ -141,7 +141,8 @@
   .stage {
     position: relative;
     width: 100%;
-    min-height: 360px;
+    min-height: min(360px,45vh);
+    grid-template-columns: minmax(0,1fr);
     max-height: 480px;
     display: grid;
     place-items: center;
@@ -164,12 +165,12 @@
     display: grid;
     place-items: center;
     width: 100%;
-    height: 380px;
+    height: min(380px,45vh);
   }
   .img-layer,
   .img-single {
     max-width: 100%;
-    max-height: 380px;
+    max-height: min(380px,45vh);
     object-fit: contain;
     transform-origin: center center;
     transition: transform 0.15s ease;
@@ -210,11 +211,11 @@
   .pill {
     position: absolute;
     top: 12px;
-    font-size: 12.5px;
+    font-size: 14px;
     font-weight: 600;
     padding: 4px 10px;
     border-radius: 999px;
-    background: rgba(22, 33, 28, 0.82);
+    background: var(--ink);
     color: #ffffff;
     pointer-events: none;
   }
@@ -233,4 +234,5 @@
     opacity: 0;
     cursor: ew-resize;
   }
+  .stage:focus-within {outline:3px solid var(--primary)}
 </style>

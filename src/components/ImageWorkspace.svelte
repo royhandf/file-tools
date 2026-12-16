@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Picker from './Picker.svelte';
+  import Tools from './Tools.svelte';
   import { onDestroy } from 'svelte';
   import { processImageInWorker } from '../lib/imageClient';
   import { fmtBytes, fmtSavings, stripExt } from '../lib/format';
@@ -22,35 +24,39 @@
     url: string;
     size: number;
     fileName: string;
-    meta: ImageProcessResult;
+    original: boolean;
+    meta: Pick<ImageProcessResult, 'width' | 'height' | 'engineUsed' | 'qualityUsed' | 'downscaled'> & {ext:string};
   }
 
+  const modes: {id:ImageMode; label:string}[] = [
+    {id:'compress', label:'Kompres'}, {id:'resize', label:'Ubah ukuran'}, {id:'convert', label:'Konversi'}
+  ];
   const modeCopy: Record<ImageMode, { title: string; desc: string }> = {
     compress: {
-      title: 'Kompres gambar tanpa bikin teks blur',
-      desc: 'Perkecil ukuran file sambil menjaga tepi teks tetap tajam. Cocok untuk screenshot, dokumen, dan foto.',
+      title: 'Kompres gambar',
+      desc: 'Perkecil foto atau tangkapan layar dengan tetap menjaga resolusi asli.',
     },
     resize: {
       title: 'Ubah ukuran gambar',
-      desc: 'Sesuaikan lebar dan tinggi gambar dalam piksel atau persentase secara rapi.',
+      desc: 'Sesuaikan lebar dan tinggi gambar dalam piksel atau persentase.',
     },
     convert: {
-      title: 'Konversi format gambar',
-      desc: 'Ubah format gambar ke WebP, PNG, atau JPG langsung di perangkat Anda.',
+      title: 'Konversi gambar',
+      desc: 'Ubah format gambar ke WebP, PNG, atau JPG.',
     },
   };
 
   const strategies: { id: ImageCompressStrategy; label: string; hint: string }[] = [
-    { id: 'auto', label: 'Otomatis', hint: 'Otomatis pilih setelan terbaik: PNG untuk teks/screenshot, WebP untuk WebP, dan MozJPEG untuk foto.' },
+    { id: 'auto', label: 'Otomatis', hint: 'Format dipilih berdasarkan jenis file asal.' },
     { id: 'sharp-png', label: 'PNG Tajam', hint: 'Ideal untuk screenshot, dokumen, dan tampilan aplikasi. Teks tetap tajam tanpa artefak JPG.' },
-    { id: 'lossless-png', label: 'PNG Asli (Lossless)', hint: 'Piksel 100% identik dengan file asli tanpa penurunan kualitas sama sekali.' },
-    { id: 'sharp-webp', label: 'WebP Tajam', hint: 'Ukuran file sangat hemat dengan pemrosesan warna rapi agar teks tidak meluber.' },
-    { id: 'lossless-webp', label: 'WebP Asli (Lossless)', hint: '100% tanpa penurunan kualitas, biasanya lebih kecil daripada PNG.' },
+    { id: 'lossless-png', label: 'PNG Asli (Lossless)', hint: 'Pertahankan detail tanpa mengurangi jumlah warna.' },
+    { id: 'sharp-webp', label: 'WebP Tajam', hint: 'Ukuran lebih kecil, dengan prioritas pada detail warna.' },
+    { id: 'lossless-webp', label: 'WebP Asli (Lossless)', hint: 'Kompres tanpa mengurangi detail gambar.' },
     { id: 'mozjpeg', label: 'JPG (MozJPEG)', hint: 'Cocok untuk foto kamera. Aktifkan mode 4:4:4 di bawah jika ada teks berwarna.' },
   ];
 
   const targets = [
-    { label: 'Manual', bytes: 0 },
+    { label: 'Tanpa batas', bytes: 0 },
     { label: 'Maks. 100 KB', bytes: 102400 },
     { label: 'Maks. 200 KB', bytes: 204800 },
     { label: 'Maks. 500 KB', bytes: 512000 },
@@ -90,7 +96,7 @@
   let convertSharpChroma = $state(true);
 
   let jobCounter = 0;
-  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let loadId = 0;
 
   const activeStrategyInfo = $derived(strategies.find((s) => s.id === strategy) ?? strategies[0]);
   const savings = $derived(
@@ -115,7 +121,8 @@
   }
 
   onDestroy(() => {
-    if (debounceTimer) clearTimeout(debounceTimer);
+    jobCounter++;
+    loadId++;
     cleanupOutputUrl();
     cleanupSourceUrl();
   });
@@ -133,11 +140,14 @@
     }
 
     statusError = false;
+    const id = ++loadId;
+    invalidate();
     statusText = 'Membaca gambar...';
+    const url = URL.createObjectURL(file);
 
     try {
       const buffer = await file.arrayBuffer();
-      const url = URL.createObjectURL(file);
+
       const dims = await new Promise<{ width: number; height: number }>((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
@@ -145,25 +155,36 @@
         img.src = url;
       });
 
+      if (id !== loadId) return URL.revokeObjectURL(url);
       cleanupSourceUrl();
       cleanupOutputUrl();
       output = null;
       source = { file, buffer, url, width: dims.width, height: dims.height };
       resizeWidth = dims.width;
       resizeHeight = dims.height;
-      await runProcess();
+      statusText = '';
     } catch (err) {
+      URL.revokeObjectURL(url);
+      if (id !== loadId) return;
       statusError = true;
       statusText = err instanceof Error ? err.message : 'Gagal membaca gambar.';
     }
   }
 
-  function scheduleProcess(delay = 140) {
-    if (!source) return;
-    if (debounceTimer) clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-      runProcess();
-    }, delay);
+  function invalidate() {
+    jobCounter++;
+    busy = false;
+    cleanupOutputUrl();
+    output = null;
+    statusText = '';
+    statusError = false;
+  }
+
+  function resetImage() {
+    loadId++;
+    invalidate();
+    cleanupSourceUrl();
+    source = null;
   }
 
   async function runProcess() {
@@ -210,22 +231,31 @@
 
       if (myJob !== jobCounter) return;
 
-      const outBlob = new Blob([res.buffer], { type: res.mimeType });
+      const original = mode === 'compress' && strategy === 'auto' && res.buffer.byteLength >= source.file.size;
+      const outBlob = original ? source.file : new Blob([res.buffer], { type: res.mimeType });
       const outUrl = URL.createObjectURL(outBlob);
       cleanupOutputUrl();
       output = {
         url: outUrl,
         size: outBlob.size,
-        fileName: `${stripExt(source.file.name)}-${mode}.${res.ext}`,
-        meta: res,
+        original,
+        fileName: original ? source.file.name : `${stripExt(source.file.name)}-${mode}.${res.ext}`,
+        meta: original ? {
+          width: source.width, height: source.height, engineUsed: 'File asli',
+          ext: source.file.type.split('/')[1] || 'gambar'
+        } : res,
       };
 
-      if (mode === 'compress' && targetBytes && res.targetMissed) {
-        statusText = `Target ${fmtBytes(targetBytes)} belum tercapai tanpa mengecilkan dimensi. Hasil paling tajam: ${fmtBytes(outBlob.size)}.`;
+      if (original) {
+        statusText = targetBytes && source.file.size > targetBytes
+          ? 'Target belum tercapai. Hasil kompresi tidak lebih kecil, jadi file asli dipertahankan.'
+          : 'Hasil kompresi tidak lebih kecil. File asli dipertahankan.';
+      } else if (mode === 'compress' && targetBytes && res.targetMissed) {
+        statusText = `Target ${fmtBytes(targetBytes)} belum tercapai. Ukuran hasil: ${fmtBytes(outBlob.size)}.`;
       } else if (mode === 'compress' && outBlob.size >= source.file.size) {
-        statusText = 'File asli sudah sangat kecil. Coba pilihan WebP Tajam atau turunkan kualitas.';
+        statusText = 'Hasil tidak lebih kecil dari file asli. Coba mode kompresi lain.';
       } else {
-        statusText = 'Selesai. Cek ketajaman teks dengan tombol Zoom 2x di kiri, lalu unduh.';
+        statusText = 'Selesai. Periksa hasil dengan Zoom 2x.';
       }
     } catch (err) {
       if (myJob !== jobCounter) return;
@@ -241,7 +271,7 @@
     if (lockAspect && source && val > 0) {
       resizeHeight = Math.max(1, Math.round((val * source.height) / source.width));
     }
-    scheduleProcess(220);
+    invalidate();
   }
 
   function onHeightInput(val: number) {
@@ -249,7 +279,7 @@
     if (lockAspect && source && val > 0) {
       resizeWidth = Math.max(1, Math.round((val * source.width) / source.height));
     }
-    scheduleProcess(220);
+    invalidate();
   }
 
   function onFileInput(e: Event) {
@@ -281,31 +311,18 @@
   }
 
   function switchMode(next: ImageMode) {
+    if (mode === next) return;
     mode = next;
-    if (source) scheduleProcess(20);
+    if (source) invalidate();
   }
 </script>
 
 <svelte:window onpaste={onPaste} />
 
-<div class="intro">
-  <h1>{modeCopy[mode].title}</h1>
-  <p>{modeCopy[mode].desc}</p>
-</div>
-
-<div class="subtabs" role="tablist" aria-label="Mode gambar">
-  <button type="button" class="subtab" class:active={mode === 'compress'} onclick={() => switchMode('compress')}>
-    Kompres Anti-Blur
-  </button>
-  <button type="button" class="subtab" class:active={mode === 'resize'} onclick={() => switchMode('resize')}>
-    Ubah Ukuran
-  </button>
-  <button type="button" class="subtab" class:active={mode === 'convert'} onclick={() => switchMode('convert')}>
-    Konversi Format
-  </button>
-</div>
-
-<div class="workspace">
+<Tools items={modes} current={mode} select={switchMode} title={modeCopy[mode].title} />
+<div class="work" class:editing={Boolean(source)}>
+  {#if source}<h1>{modeCopy[mode].title}</h1>{/if}
+  <div class="workspace">
   <section
     class="drop"
     class:clickable={!source}
@@ -322,23 +339,12 @@
     <input bind:this={fileInputEl} type="file" accept="image/*" hidden onchange={onFileInput} />
 
     {#if !source}
-      <button type="button" class="drop-trigger" onclick={() => fileInputEl?.click()}>
-        <div class="upload-inner">
-          <div class="upload-icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v4h16v-4" />
-            </svg>
-          </div>
-          <h2>Tarik gambar ke sini, atau klik untuk memilih</h2>
-          <p>Mendukung JPG, PNG, WebP, GIF (frame pertama), dan BMP hingga 50 MB.</p>
-          <span class="btn">Pilih gambar</span>
-          <div class="upload-note">Bisa juga langsung paste screenshot dengan Ctrl+V.</div>
-        </div>
-      </button>
+      <Picker image={true} title={modeCopy[mode].title} desc={modeCopy[mode].desc}
+        pick={() => fileInputEl?.click()} error={statusError} message={statusText} />
     {:else}
       <ComparePreview
         beforeUrl={source.url}
-        afterUrl={output?.url ?? null}
+        afterUrl={output && !output.original ? output.url : null}
         fileName={source.file.name}
         dimensions={`${source.width} x ${source.height} px (${fmtBytes(source.file.size)})`}
         onReplace={() => fileInputEl?.click()}
@@ -346,27 +352,18 @@
     {/if}
   </section>
 
+  {#if source}
   <aside class="side">
+    {#if !output}
+    <fieldset disabled={busy}>
     {#if mode === 'compress'}
       <h3>Pengaturan kompresi</h3>
 
       <div class="field">
-        <div class="field-label"><span>Mode kompresi</span></div>
-        <div class="chips">
-          {#each strategies as s}
-            <button
-              type="button"
-              class="chip"
-              class:active={strategy === s.id}
-              onclick={() => {
-                strategy = s.id;
-                scheduleProcess(20);
-              }}
-            >
-              {s.label}
-            </button>
-          {/each}
-        </div>
+        <label for="strategy">Mode kompresi</label>
+        <select id="strategy" bind:value={strategy} onchange={invalidate}>
+          {#each strategies as s}<option value={s.id}>{s.label}</option>{/each}
+        </select>
         <div class="help">{activeStrategyInfo.hint}</div>
       </div>
 
@@ -377,10 +374,10 @@
             <button
               type="button"
               class="chip"
-              class:active={targetBytes === t.bytes}
+              aria-pressed={targetBytes === t.bytes} class:active={targetBytes === t.bytes}
               onclick={() => {
                 targetBytes = t.bytes;
-                scheduleProcess(20);
+                invalidate();
               }}
             >
               {t.label}
@@ -401,17 +398,17 @@
                 <button
                   type="button"
                   class="chip"
-                  class:active={pngColors === c}
+                  aria-pressed={pngColors === c} class:active={pngColors === c}
                   onclick={() => {
                     pngColors = c;
-                    scheduleProcess(20);
+                    invalidate();
                   }}
                 >
                   {c} warna
                 </button>
               {/each}
             </div>
-            <div class="help">256 warna menjaga tepi teks dan ikon tetap bersih tanpa artefak JPG.</div>
+            <div class="help">Lebih sedikit warna bisa mengurangi detail.</div>
           </div>
         {/if}
       {/if}
@@ -428,7 +425,7 @@
             min="35"
             max="100"
             bind:value={quality}
-            oninput={() => scheduleProcess(150)}
+            oninput={() => invalidate()}
           />
         </div>
       {/if}
@@ -439,7 +436,7 @@
             <input
               type="checkbox"
               bind:checked={sharpChroma}
-              onchange={() => scheduleProcess(20)}
+              onchange={() => invalidate()}
             />
             <span>Jaga ketajaman teks berwarna (mode JPG 4:4:4)</span>
           </label>
@@ -452,7 +449,7 @@
             <input
               type="checkbox"
               bind:checked={allowDownscale}
-              onchange={() => scheduleProcess(20)}
+              onchange={() => invalidate()}
             />
             <span>Izinkan mengecilkan resolusi jika target ukuran belum tercapai</span>
           </label>
@@ -462,7 +459,7 @@
       <h3>Dimensi gambar</h3>
       <div class="field">
         <label for="resize-kind">Ubah berdasarkan</label>
-        <select id="resize-kind" bind:value={resizeKind} onchange={() => scheduleProcess(20)}>
+        <select id="resize-kind" bind:value={resizeKind} onchange={() => invalidate()}>
           <option value="pixels">Piksel</option>
           <option value="percent">Persentase</option>
         </select>
@@ -509,14 +506,14 @@
             min="10"
             max="200"
             bind:value={resizePercent}
-            oninput={() => scheduleProcess(150)}
+            oninput={() => invalidate()}
           />
         </div>
       {/if}
 
       <div class="field">
         <label for="r-fmt">Format keluaran</label>
-        <select id="r-fmt" bind:value={resizeFormat} onchange={() => scheduleProcess(20)}>
+        <select id="r-fmt" bind:value={resizeFormat} onchange={() => invalidate()}>
           <option value="original">Ikuti format asli</option>
           <option value="image/png">PNG (Lossless)</option>
           <option value="image/webp">WebP (Tajam)</option>
@@ -536,7 +533,7 @@
             min="35"
             max="100"
             bind:value={resizeQuality}
-            oninput={() => scheduleProcess(150)}
+            oninput={() => invalidate()}
           />
         </div>
       {/if}
@@ -544,7 +541,7 @@
       <h3>Format keluaran</h3>
       <div class="field">
         <label for="c-fmt">Konversi ke</label>
-        <select id="c-fmt" bind:value={convertFormat} onchange={() => scheduleProcess(20)}>
+        <select id="c-fmt" bind:value={convertFormat} onchange={() => invalidate()}>
           <option value="image/webp">WebP (hemat dan tajam)</option>
           <option value="image/png">PNG (tajam untuk teks)</option>
           <option value="image/jpeg">JPG (cocok untuk foto)</option>
@@ -558,14 +555,14 @@
             <input
               type="checkbox"
               bind:checked={convertLossless}
-              onchange={() => scheduleProcess(20)}
+              onchange={() => invalidate()}
             />
-            <span>Mode Lossless 100% (piksel identik asli)</span>
+            <span>Pertahankan detail (lossless)</span>
           </label>
         </div>
       {/if}
 
-      {#if !convertLossless && convertFormat !== 'image/png'}
+      {#if convertFormat === 'image/jpeg' || (!convertLossless && convertFormat !== 'image/png')}
         <div class="field">
           <label for="c-q">
             <span>Kualitas</span>
@@ -577,7 +574,7 @@
             min="35"
             max="100"
             bind:value={convertQuality}
-            oninput={() => scheduleProcess(150)}
+            oninput={() => invalidate()}
           />
         </div>
       {/if}
@@ -588,7 +585,7 @@
             <input
               type="checkbox"
               bind:checked={convertSharpChroma}
-              onchange={() => scheduleProcess(20)}
+              onchange={() => invalidate()}
             />
             <span>Jaga ketajaman teks berwarna (mode JPG 4:4:4)</span>
           </label>
@@ -596,7 +593,10 @@
       {/if}
     {/if}
 
-    <div class="status" class:error={statusError}>
+    </fieldset>
+      <button class="btn btn-full" disabled={busy} onclick={runProcess}>{busy ? 'Memproses...' : modeCopy[mode].title}</button>
+    {/if}
+    <div class="status" aria-live="polite" class:error={statusError}>
       {#if busy}
         <span class="spinner" aria-hidden="true"></span>
       {/if}
@@ -622,7 +622,7 @@
             <b>{fmtBytes(output.size)}</b>
           </div>
           <div class="stat">
-            <small>Hemat</small>
+            <small>Selisih</small>
             <b class:saved={savings.saved}>{savings.pct}</b>
           </div>
         </div>
@@ -630,17 +630,14 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
             <path d="M12 4v12m0 0-5-5m5 5 5-5M4 18v2h16v-2" />
           </svg>
-          <span>Unduh {output.fileName}</span>
+          <span>Unduh {output.original ? 'file asli' : output.meta.ext.toUpperCase()}</span>
         </a>
       </div>
+      <button class="back" onclick={invalidate}>Ubah pengaturan</button>
     {/if}
 
-    {#if source}
-      <div style="margin-top:12px;">
-        <button type="button" class="btn btn-full" disabled={busy} onclick={() => runProcess()}>
-          {busy ? 'Memproses...' : 'Proses ulang'}
-        </button>
-      </div>
-    {/if}
+    <button class="back" onclick={resetImage}>Mulai lagi</button>
   </aside>
+  {/if}
+  </div>
 </div>
