@@ -1,1 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 300" aria-label="Maskot kertas berlari dengan syal merah" role="img"><g stroke="#153375" stroke-linejoin="round" stroke-linecap="round" stroke-width="5" fill="none"><ellipse cx="204" cy="277" rx="134" ry="10" fill="#efa32d" stroke="none"/><path d="M67 120H15m60 17H39m41 18H56M306 58l20-19m-8 36 34-6M293 43l6-26"/><path d="M163 98Q90 33 29 65l35 18-23 18q34-21 101 30" fill="#ff5537"/><path d="M186 202Q135 275 84 206M217 193Q217 241 292 230" stroke-width="17"/><path d="M96 204Q65 178 51 203l-34 54 17 8 45-36 29-4Z" fill="#ff5637"/><path d="M24 244l-8 13q-3 10 11 10l53-36 29-4-5-12-30 5Z" fill="#fffdf4"/><path d="M57 206l13 6m-21 4 12 5" stroke="#fffdf4"/><path d="M271 226l20-38q10-18 32-5l28 17q11 8 1 20l-35 35-47-7Z" fill="#ff5637"/><path d="M270 240l43 5 36-45q15 6 8 17l-38 43-52-7Z" fill="#fffdf4"/><path d="M293 195l15 8m-21 3 14 8" stroke="#fffdf4"/><path d="M147 30l99 5 39 44-30 131-126-6-26-19Z" fill="#4acbad"/><path d="M165 22l96 9 31 50-35 131-137-12Z" fill="#fffdf4"/><path d="M261 31l-10 43 41 7Z" fill="#a3dcff"/><path d="M139 160Q173 180 262 173l-6 23q-69 5-123-16Z" fill="#ff5537"/><path d="M182 97l-3 13m51-9-3 13" stroke-width="10"/><path d="M186 123q14 30 34 3Q205 130 186 123" fill="#153375"/><path d="M165 124l-9 3m83 7 9-3" stroke="#ff5835" stroke-width="7"/><path d="M143 113q-36-21-53 29m189-24q7 51 44 19" stroke-width="11"/><path d="M81 134c-23-4-24 16-13 20-13 17 10 22 17 13 9 15 26 0 21-14 17-6 4-21-9-13Z M311 133C306 127 304 117 312 115Q317 113 322 120L316 104Q314 94 323 96L332 112L337 94Q342 85 349 93L345 114Q357 103 363 111Q366 117 356 124Q368 122 366 133Q358 148 330 147Z" fill="#fffdf4"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 300" aria-label="Maskot kertas berlari dengan syal merah" role="img"><g stroke="#153375" stroke-linejoin="round" stroke-linecap="round" stroke-width="5" fill="none"><ellipse cx="204" cy="277" rx="134" ry="10" fill="#efa32d" stroke="none"/>
+  <path d="M67 120H15m60 17H39m41 18H56M306 58l20-19m-8 36 34-6M293 43l6-26"/>
+  <path d="M163 98Q90 33 29 65l35 18-23 18q34-21 101 30" fill="#ff5537"/>
+  <defs>
+    <g id="sneaker">
+      <path fill="#ff5637" d="M-20 26L-18 5Q-17-2-10 0Q0 5 9-2Q14-6 19 0L35 13C49 13 58 19 58 31L47 38H-17Z"/>
+      <path fill="#fffdf4" d="M-20 26Q23 31 55 25Q62 24 59 34Q56 42 24 41L-17 39Q-22 39-20 26Z"/>
+      <path stroke="#fffdf4" stroke-width="4" d="M17 6L10 13M25 12L19 18"/>
+    </g>
+  </defs>
+  <path d="M186 202Q135 275 84 206M217 193Q217 241 292 230" stroke-width="17"/>
+  <use href="#sneaker" transform="translate(87 210) rotate(73)"/>
+  <use href="#sneaker" transform="translate(291 226) rotate(-39)"/>
+  <path d="M147 30l99 5 39 44-30 131-126-6-26-19Z" fill="#4acbad"/>
+  <path d="M165 22l96 9 31 50-35 131-137-12Z" fill="#fffdf4"/>
+  <path d="M261 31l-10 43 41 7Z" fill="#a3dcff"/>
+  <path d="M139 160Q173 180 262 173l-6 23q-69 5-123-16Z" fill="#ff5537"/>
+  <path d="M182 97l-3 13m51-9-3 13" stroke-width="10"/>
+  <path d="M186 123q14 30 34 3Q205 130 186 123" fill="#153375"/>
+  <path d="M165 124l-9 3m83 7 9-3" stroke="#ff5835" stroke-width="7"/>
+  <path d="M143 113q-36-21-53 29m189-24q7 51 44 19" stroke-width="11"/>
+  <path d="M81 134c-23-4-24 16-13 20-13 17 10 22 17 13 9 15 26 0 21-14 17-6 4-21-9-13Z M311 133C306 127 304 117 312 115Q317 113 322 120L316 104Q314 94 323 96L332 112L337 94Q342 85 349 93L345 114Q357 103 363 111Q366 117 356 124Q368 122 366 133Q358 148 330 147Z" fill="#fffdf4"/>
+</g>
+</svg>
